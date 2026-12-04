@@ -2100,71 +2100,54 @@ function calculateSuggestedQuantities(guests, selectedProducts) {
     abundante: 4.0
   };
 
-  const CAKE_FACTORS = {
-    justo: 0.40,
-    clasico: 0.55,
-    abundante: 0.75
-  };
+
+  // Cuántos bocados rinde cada unidad: torta 14 porciones, caja de vasitos 25, caja de petit 12,5.
+  const UNIT_BOCADOS = { tortas: 14, shots: 25, petit: BOCADOS_POR_CAJA_PETIT };
+  const chosen = ['tortas', 'shots', 'petit'].filter(k => selectedProducts[k]);
+  // Parte de los bocados para cada producto elegido (decisión de Germán del 2026-12-04):
+  // con los 3, torta 20 % y vasitos y petit 40 % cada uno; torta + otro, 40 % / 60 %;
+  // vasitos + petit, mitad y mitad. Así ninguno queda como principal y la torta va un poco por debajo.
+  const SHARE_TORTA = { 3: 0.20, 2: 0.40 };
+  const weights = {};
+  if (chosen.length >= 2) {
+    const others = chosen.filter(k => k !== 'tortas');
+    if (hasTortas) {
+      weights.tortas = SHARE_TORTA[chosen.length];
+      others.forEach(k => { weights[k] = (1 - weights.tortas) / others.length; });
+    } else {
+      chosen.forEach(k => { weights[k] = 1 / chosen.length; });
+    }
+  }
+  const coverOf = (q, k) => q[k] * UNIT_BOCADOS[k];
+  // El producto elegido que más lejos quedó de su parte (el que hay que subir para emparejar)
+  const leastCovered = (q) => chosen.reduce((best, k) => (coverOf(q, k) / (weights[k] || 1) < coverOf(q, best) / (weights[best] || 1) ? k : best), chosen[0]);
 
   function computeTier(tierKey) {
     const targetRatio = TARGET_RATIOS[tierKey];
     const totalTargetPieces = g * targetRatio;
-    let tortas = 0;
-    let shots = 0;
-    let petit = 0;
+    const q = { tortas: 0, shots: 0, petit: 0 };
 
-    // Caso 1: Los 3 productos seleccionados (Mesa Dulce Completa)
-    if (hasTortas && hasShots && hasPetit) {
-      // Para festejos chicos (<= 25 invitados), Lo Justo no obliga a sumar una caja de vasitos:
-      // queda en 1 Torta (14 porc.) + 1 Caja de Petits (25 u.) como opción económica.
-      if (tierKey === 'justo' && g <= 25) {
-        tortas = 1;
-        shots = 0;
-        petit = 1;
-      } else {
-        const cakeRatio = CAKE_FACTORS[tierKey];
-        tortas = Math.max(1, Math.round((g * cakeRatio) / 14));
-        const remaining = Math.max(0, totalTargetPieces - (tortas * 14));
-        shots = Math.max(1, Math.round((remaining * 0.40) / 25));
-        const remPetit = Math.max(0, remaining - (shots * 25));
-        petit = Math.max(1, Math.round(remPetit / BOCADOS_POR_CAJA_PETIT));
+    // Dos o tres productos: reparto de los bocados según `weights` (que ninguno quede como
+    // principal salvo que el cliente lo ajuste después).
+    if (chosen.length >= 2) {
+      chosen.forEach(k => { q[k] = Math.max(1, Math.round((totalTargetPieces * weights[k]) / UNIT_BOCADOS[k])); });
+      const total = () => chosen.reduce((sum, k) => sum + coverOf(q, k), 0);
+      while (total() < totalTargetPieces * 0.95) {
+        q[leastCovered(q)] += 1;
       }
-    }
-    // Caso 2: Solo Tortas
-    else if (hasTortas && !hasShots && !hasPetit) {
-      const cakeCoverage = { justo: 1.0, clasico: 1.15, abundante: 1.35 }[tierKey];
-      tortas = Math.max(1, Math.ceil((g * cakeCoverage) / 14));
-    }
-    // Caso 3: Solo Shots + Petits (sin torta)
-    else if (!hasTortas && hasShots && hasPetit) {
-      shots = Math.max(1, Math.round((totalTargetPieces * 0.38) / 25));
-      const remP = Math.max(0, totalTargetPieces - (shots * 25));
-      petit = Math.max(1, Math.ceil(remP / BOCADOS_POR_CAJA_PETIT));
-    }
-    // Caso 4: Tortas + Shots (sin petit)
-    else if (hasTortas && hasShots && !hasPetit) {
-      const cakeRatio = CAKE_FACTORS[tierKey] * 1.25;
-      tortas = Math.max(1, Math.round((g * cakeRatio) / 14));
-      const rem = Math.max(0, totalTargetPieces - (tortas * 14));
-      shots = Math.max(1, Math.ceil(rem / 25));
-    }
-    // Caso 5: Tortas + Petit (sin shots)
-    else if (hasTortas && !hasShots && hasPetit) {
-      const cakeRatio = CAKE_FACTORS[tierKey] * 1.25;
-      tortas = Math.max(1, Math.round((g * cakeRatio) / 14));
-      const rem = Math.max(0, totalTargetPieces - (tortas * 14));
-      petit = Math.max(1, Math.ceil(rem / BOCADOS_POR_CAJA_PETIT));
-    }
-    // Caso 6: Solo Shots
-    else if (!hasTortas && hasShots && !hasPetit) {
-      shots = Math.max(1, Math.ceil(totalTargetPieces / 25));
-    }
-    // Caso 7: Solo Petits
-    else if (!hasTortas && !hasShots && hasPetit) {
-      petit = Math.max(1, Math.ceil(totalTargetPieces / BOCADOS_POR_CAJA_PETIT));
+      return q;
     }
 
-    return { tortas, shots, petit };
+    // Un solo producto
+    if (hasTortas) {
+      const cakeCoverage = { justo: 1.0, clasico: 1.15, abundante: 1.35 }[tierKey];
+      q.tortas = Math.max(1, Math.ceil((g * cakeCoverage) / 14));
+    } else if (hasShots) {
+      q.shots = Math.max(1, Math.ceil(totalTargetPieces / 25));
+    } else if (hasPetit) {
+      q.petit = Math.max(1, Math.ceil(totalTargetPieces / BOCADOS_POR_CAJA_PETIT));
+    }
+    return q;
   }
 
   const justo = computeTier('justo');
@@ -2176,13 +2159,8 @@ function calculateSuggestedQuantities(guests, selectedProducts) {
   let totalClasico = clasico.tortas + clasico.shots + clasico.petit;
 
   if (totalClasico <= totalJusto) {
-    if (hasPetit) {
-      clasico.petit = justo.petit + 1;
-    } else if (hasTortas) {
-      clasico.tortas = justo.tortas + 1;
-    } else if (hasShots) {
-      clasico.shots = justo.shots + 1;
-    }
+    const k = leastCovered(clasico);
+    clasico[k] = justo[k] + 1;
     totalClasico = clasico.tortas + clasico.shots + clasico.petit;
   }
 
@@ -2199,13 +2177,8 @@ function calculateSuggestedQuantities(guests, selectedProducts) {
 
   let totalAbundante = abundante.tortas + abundante.shots + abundante.petit;
   if (totalAbundante <= totalClasico) {
-    if (hasTortas && abundante.tortas === clasico.tortas) {
-      abundante.tortas = clasico.tortas + 1;
-    } else if (hasShots && abundante.shots === clasico.shots) {
-      abundante.shots = clasico.shots + 1;
-    } else if (hasPetit) {
-      abundante.petit = clasico.petit + 1;
-    }
+    const k = leastCovered(abundante);
+    abundante[k] = clasico[k] + 1;
   }
 
   return { justo, clasico, abundante };
