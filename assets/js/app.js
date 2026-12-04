@@ -2104,20 +2104,33 @@ function calculateSuggestedQuantities(guests, selectedProducts) {
   // Cuántos bocados rinde cada unidad: torta 14 porciones, caja de vasitos 25, caja de petit 12,5.
   const UNIT_BOCADOS = { tortas: 14, shots: 25, petit: BOCADOS_POR_CAJA_PETIT };
   const chosen = ['tortas', 'shots', 'petit'].filter(k => selectedProducts[k]);
+  // Parte de los bocados para cada producto elegido (decisión de Germán del 2026-12-04):
+  // con los 3, torta 20 % y vasitos y petit 40 % cada uno; torta + otro, 40 % / 60 %;
+  // vasitos + petit, mitad y mitad. Así ninguno queda como principal y la torta va un poco por debajo.
+  const SHARE_TORTA = { 3: 0.20, 2: 0.40 };
+  const weights = {};
+  if (chosen.length >= 2) {
+    const others = chosen.filter(k => k !== 'tortas');
+    if (hasTortas) {
+      weights.tortas = SHARE_TORTA[chosen.length];
+      others.forEach(k => { weights[k] = (1 - weights.tortas) / others.length; });
+    } else {
+      chosen.forEach(k => { weights[k] = 1 / chosen.length; });
+    }
+  }
   const coverOf = (q, k) => q[k] * UNIT_BOCADOS[k];
-  // El producto elegido que hoy aporta menos bocados (el que hay que subir para emparejar)
-  const leastCovered = (q) => chosen.reduce((best, k) => (coverOf(q, k) < coverOf(q, best) ? k : best), chosen[0]);
+  // El producto elegido que más lejos quedó de su parte (el que hay que subir para emparejar)
+  const leastCovered = (q) => chosen.reduce((best, k) => (coverOf(q, k) / (weights[k] || 1) < coverOf(q, best) / (weights[best] || 1) ? k : best), chosen[0]);
 
   function computeTier(tierKey) {
     const targetRatio = TARGET_RATIOS[tierKey];
     const totalTargetPieces = g * targetRatio;
     const q = { tortas: 0, shots: 0, petit: 0 };
 
-    // Dos o tres productos: reparto PAREJO de los bocados entre los elegidos (decisión de Germán del
-    // 2026-12-04: que ninguno quede como principal salvo que el cliente lo ajuste después).
+    // Dos o tres productos: reparto de los bocados según `weights` (que ninguno quede como
+    // principal salvo que el cliente lo ajuste después).
     if (chosen.length >= 2) {
-      const share = totalTargetPieces / chosen.length;
-      chosen.forEach(k => { q[k] = Math.max(1, Math.round(share / UNIT_BOCADOS[k])); });
+      chosen.forEach(k => { q[k] = Math.max(1, Math.round((totalTargetPieces * weights[k]) / UNIT_BOCADOS[k])); });
       const total = () => chosen.reduce((sum, k) => sum + coverOf(q, k), 0);
       while (total() < totalTargetPieces * 0.95) {
         q[leastCovered(q)] += 1;
