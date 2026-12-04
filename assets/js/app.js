@@ -2074,6 +2074,11 @@ const simState = {
 // - Lo Justo y Necesario: ~2 bocados por persona
 // - Clásico (Equilibrado): ~3 bocados por persona
 // - Abundante (Generoso): ~4 bocados por persona
+// Un "bocado" = 1 porción de torta = 1 vasito = 2 petit fours (los petits son chicos y se comen
+// de a varios: decisión de Germán del 2026-12-04). Por eso una caja de 25 petits rinde 12,5 bocados.
+const PETITS_POR_BOCADO = 2;
+const BOCADOS_POR_CAJA_PETIT = 25 / PETITS_POR_BOCADO;
+
 function calculateSuggestedQuantities(guests, selectedProducts) {
   const g = Math.max(1, Math.min(500, parseInt(guests, 10) || 30));
   const hasTortas = !!selectedProducts.tortas;
@@ -2110,8 +2115,8 @@ function calculateSuggestedQuantities(guests, selectedProducts) {
 
     // Caso 1: Los 3 productos seleccionados (Mesa Dulce Completa)
     if (hasTortas && hasShots && hasPetit) {
-      // Para festejos chicos (<= 25 invitados), Lo Justo no obliga a comprar 2 cajas cerradas:
-      // 1 Torta (14 porc.) + 1 Caja de Petits (25 u.) = 39 piezas cubre exactamente ~2 bocados/persona.
+      // Para festejos chicos (<= 25 invitados), Lo Justo no obliga a sumar una caja de vasitos:
+      // queda en 1 Torta (14 porc.) + 1 Caja de Petits (25 u.) como opción económica.
       if (tierKey === 'justo' && g <= 25) {
         tortas = 1;
         shots = 0;
@@ -2122,7 +2127,7 @@ function calculateSuggestedQuantities(guests, selectedProducts) {
         const remaining = Math.max(0, totalTargetPieces - (tortas * 14));
         shots = Math.max(1, Math.round((remaining * 0.40) / 25));
         const remPetit = Math.max(0, remaining - (shots * 25));
-        petit = Math.max(1, Math.round(remPetit / 25));
+        petit = Math.max(1, Math.round(remPetit / BOCADOS_POR_CAJA_PETIT));
       }
     }
     // Caso 2: Solo Tortas
@@ -2134,7 +2139,7 @@ function calculateSuggestedQuantities(guests, selectedProducts) {
     else if (!hasTortas && hasShots && hasPetit) {
       shots = Math.max(1, Math.round((totalTargetPieces * 0.38) / 25));
       const remP = Math.max(0, totalTargetPieces - (shots * 25));
-      petit = Math.max(1, Math.ceil(remP / 25));
+      petit = Math.max(1, Math.ceil(remP / BOCADOS_POR_CAJA_PETIT));
     }
     // Caso 4: Tortas + Shots (sin petit)
     else if (hasTortas && hasShots && !hasPetit) {
@@ -2148,7 +2153,7 @@ function calculateSuggestedQuantities(guests, selectedProducts) {
       const cakeRatio = CAKE_FACTORS[tierKey] * 1.25;
       tortas = Math.max(1, Math.round((g * cakeRatio) / 14));
       const rem = Math.max(0, totalTargetPieces - (tortas * 14));
-      petit = Math.max(1, Math.ceil(rem / 25));
+      petit = Math.max(1, Math.ceil(rem / BOCADOS_POR_CAJA_PETIT));
     }
     // Caso 6: Solo Shots
     else if (!hasTortas && hasShots && !hasPetit) {
@@ -2156,7 +2161,7 @@ function calculateSuggestedQuantities(guests, selectedProducts) {
     }
     // Caso 7: Solo Petits
     else if (!hasTortas && !hasShots && hasPetit) {
-      petit = Math.max(1, Math.ceil(totalTargetPieces / 25));
+      petit = Math.max(1, Math.ceil(totalTargetPieces / BOCADOS_POR_CAJA_PETIT));
     }
 
     return { tortas, shots, petit };
