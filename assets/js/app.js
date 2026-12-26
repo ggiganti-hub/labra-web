@@ -222,6 +222,21 @@ const PRODUCTS = [
     badgeType: 'badge-rose'
   },
   {
+    id: 'key-lime-pie',
+    name: 'Key Lime Pie',
+    category: 'tortas',
+    price: 60000,
+    priceDisplay: '$60.000',
+    shortDesc: 'Base de galletitas, crema de lima y cubierta de crema y mascarpone.',
+    longDesc: 'Base crocante de galletitas, crema de lima y cubierta de crema y mascarpone con ralladura de lima.',
+    ingredients: ['Base de galletitas', 'Crema de lima', 'Crema y mascarpone', 'Ralladura de lima'],
+    yield: 'Diámetro 22 cm · Rinde de 12 a 16 porciones',
+    storage: 'Conservar en la heladera hasta 4 días. Retirar 15 min antes de consumir.',
+    image: 'assets/images/products/torta-key-lime-pie.jpg',
+    badges: ['Nueva', 'Cítrica & Fresca'],
+    badgeType: 'badge-olive'
+  },
+  {
     id: 'manzana-especiada',
     name: 'Manzana Especiada',
     category: 'tortas',
